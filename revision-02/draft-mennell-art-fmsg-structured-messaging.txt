@@ -3,7 +3,7 @@
 
 
 Network Working Group                                         M. Mennell
-Internet-Draft                                               Independent
+Internet-Draft                                           FMSG AI PTY LTD
 Intended status: Informational                          21 December 2026
 Expires: 24 June 2027
 
@@ -619,5 +619,5 @@ Acknowledgments
 Author's Address
 
    Mark Mennell
-   Independent
+   FMSG AI PTY LTD
    Email: markmnl@fmsg.io
