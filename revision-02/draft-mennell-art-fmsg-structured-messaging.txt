@@ -625,4 +625,4 @@ Author's Address
 
    Mark Mennell
    FMSG AI PTY LTD
-   Email: markmnl@fmsg.io
+   Email: mark@fmsg.ai
