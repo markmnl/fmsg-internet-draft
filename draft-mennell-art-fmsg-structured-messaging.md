@@ -25,7 +25,7 @@ author:
  -
     fullname: "Mark Mennell"
     organization: FMSG AI PTY LTD
-    email: "markmnl@fmsg.io"
+    email: "mark@fmsg.ai"
 
 normative:
 
