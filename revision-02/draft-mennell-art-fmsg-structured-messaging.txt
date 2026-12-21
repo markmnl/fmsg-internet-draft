@@ -556,7 +556,9 @@ Table of Contents
    with evolution of the specification, and was used for the
    measurements in Section 6.  The author knows of no second,
    independent Host implementation; one would be a valuable test of the
-   specification.
+   specification.  Independent client software exists, including a
+   terminal client [FMSG-TERMINAL] and an integration with a coding
+   agent [NODECODE-FMSG].
 
 10.  IANA Considerations
 
@@ -583,6 +585,10 @@ Table of Contents
               Mennell, M., "fmsg Standards", n.d.,
               <https://fmsg.org/STANDARDS/>.
 
+   [FMSG-TERMINAL]
+              CryptoDragonLady, "fmsg terminal", November 2026,
+              <https://github.com/CryptoDragonLady/fmsg-terminal>.
+
    [FMSGD]    Mennell, M., "fmsgd Reference Host Implementation", n.d.,
               <https://github.com/markmnl/fmsgd>.
 
@@ -590,6 +596,11 @@ Table of Contents
               IANA, "Service Name and Transport Protocol Port Number
               Registry", n.d., <https://www.iana.org/assignments/
               service-names-port-numbers>.
+
+   [NODECODE-FMSG]
+              Nodecode, "nodecode-fmsg", November 2026,
+              <https://github.com/nodecode-ai/cells/tree/main/tools/
+              nodecode-fmsg>.
 
    [OVER-THE-WIRE]
               Mennell, M., "Over the wire: Email vs. WhatsApp vs. fmsg",
