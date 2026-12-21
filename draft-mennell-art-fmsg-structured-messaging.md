@@ -65,12 +65,6 @@ informative:
       - org: CryptoDragonLady
     date: 2026-11
     target: https://github.com/CryptoDragonLady/fmsg-terminal
-  NODECODE-FMSG:
-    title: "nodecode-fmsg"
-    author:
-      - org: Nodecode
-    date: 2026-11
-    target: https://github.com/nodecode-ai/cells/tree/main/tools/nodecode-fmsg
   IANA-PORTS:
     title: "Service Name and Transport Protocol Port Number Registry"
     author:
@@ -291,7 +285,7 @@ Operational security considerations, transport security, denial-of-service mitig
 
 This document describes an architecture that has been implemented and is in use across multiple domains over the Internet.
 
-A complete protocol specification, including message definitions and protocol procedures, has been developed [FMSG-SPEC]. A canonical implementation following updates to the specification exists [FMSGD]. This implementation has been used to iterate development hand-in-hand with evolution of the specification, and was used for the measurements in {{measurements}}. The author knows of no second, independent Host implementation; one would be a valuable test of the specification. Independent client software exists, including a terminal client [FMSG-TERMINAL] and an integration with a coding agent [NODECODE-FMSG].
+A complete protocol specification, including message definitions and protocol procedures, has been developed [FMSG-SPEC]. A canonical implementation following updates to the specification exists [FMSGD]. This implementation has been used to iterate development hand-in-hand with evolution of the specification, and was used for the measurements in {{measurements}}. The author knows of no second, independent Host implementation; one would be a valuable test of the specification. Independent client software exists, for example a terminal client [FMSG-TERMINAL].
 
 
 # IANA Considerations {#iana-considerations}
