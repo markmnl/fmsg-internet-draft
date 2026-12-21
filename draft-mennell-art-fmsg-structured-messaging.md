@@ -24,7 +24,7 @@ venue:
 author:
  -
     fullname: "Mark Mennell"
-    organization: Independent
+    organization: FMSG AI PTY LTD
     email: "markmnl@fmsg.io"
 
 normative:
