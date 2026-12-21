@@ -1,0 +1,628 @@
+
+
+
+
+Network Working Group                                         M. Mennell
+Internet-Draft                                           FMSG AI PTY LTD
+Intended status: Informational                          21 December 2026
+Expires: 24 June 2027
+
+
+    fmsg: Structured Host-to-Host Messaging with Verifiable Threads
+           draft-mennell-art-fmsg-structured-messaging-latest
+
+Abstract
+
+   fmsg is a message exchange protocol between domain defined hosts.
+   Messages are binary encoded and form threads which require
+   participation to reply to.
+
+   This document describes the motivation and architecture of fmsg, an
+   existing protocol specification and implementation are referenced,
+   but the full specification is not included here.  The purpose of this
+   document is to solicit IETF feedback on venue and scope before/if the
+   specification can develop into standards-track documents.
+
+About This Document
+
+   This note is to be removed before publishing as an RFC.
+
+   The latest revision of this draft can be found at
+   https://markmnl.github.io/fmsg-internet-draft/draft-mennell-art-fmsg-
+   structured-messaging.html.  Status information for this document may
+   be found at https://datatracker.ietf.org/doc/draft-mennell-art-fmsg-
+   structured-messaging/.
+
+   Discussion of this document takes place on the Applications and Real-
+   Time Area Area mailing list (mailto:dispatch@ietf.org), which is
+   archived at https://mailarchive.ietf.org/arch/browse/dispatch/.
+   Subscribe at https://www.ietf.org/mailman/listinfo/dispatch/.
+
+   Source for this draft and an issue tracker can be found at
+   https://github.com/markmnl/fmsg-internet-draft.
+
+Status of This Memo
+
+   This Internet-Draft is submitted in full conformance with the
+   provisions of BCP 78 and BCP 79.
+
+   Internet-Drafts are working documents of the Internet Engineering
+   Task Force (IETF).  Note that other groups may also distribute
+   working documents as Internet-Drafts.  The list of current Internet-
+   Drafts is at https://datatracker.ietf.org/drafts/current/.
+
+   Internet-Drafts are draft documents valid for a maximum of six months
+   and may be updated, replaced, or obsoleted by other documents at any
+   time.  It is inappropriate to use Internet-Drafts as reference
+   material or to cite them other than as "work in progress."
+
+   This Internet-Draft will expire on 24 June 2027.
+
+Copyright Notice
+
+   Copyright (c) 2026 IETF Trust and the persons identified as the
+   document authors.  All rights reserved.
+
+   This document is subject to BCP 78 and the IETF Trust's Legal
+   Provisions Relating to IETF Documents (https://trustee.ietf.org/
+   license-info) in effect on the date of publication of this document.
+   Please review these documents carefully, as they describe your rights
+   and restrictions with respect to this document.  Code Components
+   extracted from this document must include Revised BSD License text as
+   described in Section 4.e of the Trust Legal Provisions and are
+   provided without warranty as described in the Revised BSD License.
+
+Table of Contents
+
+   1.  Introduction
+   2.  Terminology
+   3.  Motivation
+   4.  Architectural Overview
+     4.1.  Domain Defined Hosts
+     4.2.  Messages
+     4.3.  Threads
+     4.4.  Participants
+     4.5.  Message Exchange
+       4.5.1.  Exchange Model
+       4.5.2.  Message Acceptance
+       4.5.3.  The Challenge
+   5.  Companion Standards
+   6.  Measurements
+   7.  Scope of this Document and Request for Feedback
+   8.  Security Considerations
+   9.  Implementation Status
+   10. IANA Considerations
+   11. Informative References
+   Changes since -01
+   Acknowledgments
+   Author's Address
+
+1.  Introduction
+
+   This document introduces fmsg, an open message exchange protocol that
+   provides ownership and control at the domain level.  First the
+   motivation for fmsg is discussed from three main points: efficiency,
+   structured threads and built-in verifications.  Then the architecture
+   is discussed: domain defined hosts, messages, threads and the
+   protocol steps to perform message exchange.
+
+   Much of the architecture of fmsg is based on: fmsg is just messages.
+   To receive a message, an fmsg address belonging to a domain has to
+   send it to you.  Group conversations emerge as participants reply to
+   messages and add additional recipients over time.
+
+   Since the previous revision fmsg has been assigned a TCP port by
+   IANA, has been measured against email between hosts on different
+   continents, and has gained further companion standards.  These are
+   described in Section 5, Section 6 and Section 10.  The motivation and
+   architecture are unchanged.
+
+   Scope and request for feedback is made with suggestion on future
+   document structure splitting the message definitions, protocol and
+   transports.
+
+2.  Terminology
+
+   This document uses the following terms:
+
+   Address: An fmsg address in the form @user@example.com identifying a
+   recipient within a domain.
+
+   Client: An end application that sends and receives messages belonging
+   to a particular Address via their Host.
+
+   Host: An implementation of the fmsg protocol responsible for sending
+   and receiving messages to and from other fmsg hosts.
+
+   Sending Host: The Host transmitting a message.
+
+   Receiving Host: The Host receiving a message.
+
+   Message: An immutable data structure containing all the fields,
+   content and attachments.
+
+   Thread: A directed acyclic graph (DAG) of messages formed by
+   references from each message to a previous message.
+
+   Recipient: An Address identified in a message as an intended
+   recipient.
+
+   Sender: The Address originating a message.
+
+   Participants: The Sender and all Recipients of a message.  Only
+   Participants may reply to a Message or add additional Recipients to a
+   Thread.
+
+3.  Motivation
+
+   The design of fmsg was motivated by three primary objectives.
+
+   First, to provide the most efficient practical message exchange while
+   preserving the capabilities that have made Internet email successful.
+   In particular, fmsg retains unsolicited messaging, multiple
+   recipients, any media type, file attachments and ownership and
+   control at the domain level.
+
+   Second, to make conversation structure part of the protocol itself.
+   Rather than relying on application-specific heuristics to reconstruct
+   message threads, fmsg messages explicitly reference previous messages
+   using cryptographic hashes.  This allows participants to
+   independently construct deterministic, verifiable message threads and
+   enables 1) verifying prior participants, and 2) consistent
+   presentation of conversations across implementations.
+
+   Finally, to integrate sender verification and message integrity into
+   the message exchange protocol.  Rather than relying solely on
+   complementary protocols or deployment-specific mechanisms, fmsg
+   incorporates these properties into the architecture of message
+   exchange itself.  This is intended to simplify host deployment and
+   operating hosts.  The combination of sender verification and proof of
+   prior participation (enabled by threads) helps inform implementation
+   filtering policies.
+
+4.  Architectural Overview
+
+   This section describes the architecture of fmsg in terms of its core
+   objects (messages, threads, participants and hosts) and the message
+   exchange between hosts that ties them together.
+
+   The architecture is guided by several core principles.  Ownership and
+   control remain at the domain level.  Messages are immutable and
+   exchanged independently between hosts.  Message threads are
+   deterministic and verifiable by all participants.  Sender
+   verification and message integrity are incorporated into the message
+   exchange protocol.  The protocol intentionally defines only the
+   exchange of messages, leaving concerns such as user identity,
+   authentication, message retrieval and client functionality undefined.
+
+   The following subsections describe these principles and how they
+   relate to one another.
+
+4.1.  Domain Defined Hosts
+
+   Every fmsg address belongs to a domain, and each domain is
+   responsible for operating one or more Hosts authorised to send and
+   receive messages for addresses within that domain.  Messages are
+   exchanged directly between Sending Hosts and Receiving Hosts
+   responsible for the sender's and recipients' domains.
+
+   Hosts are looked up by the fmsg sub-domain name which also serves as
+   a list of authorised hosts.  The Receiving Host can challenge the
+   Sending Host during transmission for the digest of the full message
+   being sent supplying the digest of the header received so far.
+   Recipient policy and message size are checked before downloading the
+   message content and any attachments.  Messages and their attachments
+   can be compressed with zlib-deflate.  Messages can be accepted/
+   rejected for each recipient belonging to a Receiving Host.
+
+   The core protocol defines only host-to-host message exchange.  It
+   does not define how users are authenticated, how addresses are
+   provisioned, how messages are retrieved by clients, or how messages
+   are stored within a domain.  This allows domain owners to retain
+   control over their own infrastructure, operational policies and user
+   management while interoperating with other hosts through the fmsg
+   message exchange protocol.
+
+4.2.  Messages
+
+   The fundamental object in fmsg is the message.  Messages are
+   immutable, structured binary objects with a reference to a parent
+   message they are in reply to, if any; otherwise a message without a
+   parent reference starts a thread.
+
+   Messages are immutable.  Once created, the contents of a message
+   never change.  Corrections, reactions, replies, forwarding a message
+   to additional Recipients and other conversation activity are
+   represented by creating new messages rather than modifying existing
+   ones.  This immutability provides a stable foundation for
+   verification, message integrity and conversation history.
+
+   Each message has exactly one Sender and one or more Recipients.
+   Messages may contain arbitrary content represented by a Media Type
+   and may include zero or more attachments each with their own Media
+   Type.  The protocol places no restrictions on the application
+   semantics of the message content, allowing the exchange of plain
+   text, rich text, images, audio, video or application-specific data.
+
+   Messages are exchanged independently between Sending Hosts and
+   Receiving Hosts.  The relationship between messages, including
+   replies and conversation evolution, is described by the thread model
+   rather than by the messages themselves.
+
+4.3.  Threads
+
+   A Thread is formed by messages explicitly referencing previous
+   messages.  The first message in a Thread has no parent, while each
+   subsequent message references the message to which it replies.  A
+   Thread is therefore an emergent protocol object; the protocol defines
+   only messages and the relationships between them.  As messages
+   receive independent replies, a Thread naturally forms a directed
+   acyclic graph (DAG).
+
+   By making message relationships explicit, every Participant can
+   deterministically reconstruct the same Thread from the same set of
+   messages.  Replies reference an earlier message, allowing only newly
+   created message content to be transmitted while preserving the
+   context and ordering of the conversation.
+
+   A message can be marked terminal by its Sender, in which case no
+   later message may reference it.  Hosts enforce this, so small
+   messages about another message, such as a reaction, can be exchanged
+   without becoming a point from which the Thread continues.
+
+   The Thread model also provides a consistent basis for conversation
+   policy.  Because the Participants of a message are explicitly
+   defined, a Receiving Host can determine whether a Sender is
+   authorised to reply to a message and how additional Recipients become
+   Participants in the Thread.  The protocol therefore defines
+   conversation evolution in terms of new immutable messages rather than
+   modification of existing messages.
+
+4.4.  Participants
+
+   A Participant is the Sender or a Recipient of a Message.
+
+   Only a Participant of a Message can reply to that Message.  This
+   ensures that conversation participation is explicit and verifiable,
+   and prevents unrelated parties from introducing messages into an
+   existing Thread.
+
+   A Participant may add additional Recipients to a Thread by creating a
+   copy of the message with additional fields - which original
+   Participant is adding the Recipients and the additional Recipients
+   being added.  Existing Messages are never modified.  Instead,
+   conversation membership evolves as new Messages are created,
+   preserving the immutability of every Message while allowing
+   conversations to naturally expand over time.
+
+   Because Participants are determined from the Thread itself, every
+   Host can independently determine the Participants of any Message
+   without requiring additional protocol state.  This provides a
+   consistent foundation for participant validation, conversation
+   presentation and implementation-specific policy decisions.
+
+4.5.  Message Exchange
+
+4.5.1.  Exchange Model
+
+   Message exchange occurs directly between a Sending Host and one or
+   more Receiving Hosts.  A Sending Host is responsible for transmitting
+   a Message to one Receiving Host per domain in the Message's
+   Recipients.  Each Receiving Host processes the Message independently
+   and determines whether it will be rejected outright, or rejected/
+   accepted by individual recipients belonging to the Receiving Host's
+   domain.
+
+4.5.2.  Message Acceptance
+
+   Message acceptance is based on three complementary validation stages:
+   Sender validation, Message validation, and Recipient validation.  A
+   Receiving Host completes each validation stage before accepting a
+   Message.
+
+   Sender validation establishes that the Sending Host is authorised to
+   exchange Messages on behalf of the Sender's domain and, where
+   required, that it possesses the Message being transmitted.  This
+   validation provides assurance that the Message originates from an
+   authorised Host.
+
+   Message validation confirms the integrity and consistency of the
+   Message itself.  This includes validating message structure, size
+   constraints, replay status, and the Message's ancestry within the
+   Thread to ensure the Message can be incorporated into a consistent
+   and verifiable conversation history.
+
+   Recipient validation determines whether each Recipient is willing to
+   accept the Message.  This includes validating recipient-specific
+   policy, verifying that the Sender is permitted to communicate within
+   the context of the Thread, and applying any implementation-specific
+   acceptance policies.  Because Recipient validation is performed
+   independently by each Receiving Host, acceptance decisions remain
+   under the control of the recipient's domain.
+
+4.5.3.  The Challenge
+
+   A distinguishing feature of fmsg is the automatic challenge.  While a
+   Message is being received, and before its content is accepted, a
+   Receiving Host may open a separate connection back to the Sending
+   Host and challenge it for details of the Message currently being
+   transmitted, supplying a digest of the Message header fields received
+   thus far.  The Sending Host responds by computing and returning a
+   digest over the pending Message.
+
+   Because the challenge is directed at the Sending Host using address
+   information independently verified against the Sender's domain
+   beforehand, a successful response demonstrates that the Sending Host
+   is reachable at an authorised address, and once the digest is
+   verified to match that of the message, the Sending Host was genuinely
+   in possession of the Message sent.  This strengthens both Sender
+   validation and Message validation, and imposes a small cost on the
+   sender that helps deter unsolicited bulk messaging.
+
+   The challenge is optional and performed at the discretion of the
+   Receiving Host, allowing protocol assurances to be traded against
+   efficiency.  The detailed mechanism is defined by the protocol
+   specification rather than this document.
+
+5.  Companion Standards
+
+   The core protocol is deliberately small.  Agreements needed to
+   interoperate in practice, and features built on top of messages, are
+   published separately as a numbered series [FMSG-STDS].  None of them
+   is required reading for this document.  At the time of writing they
+   are:
+
+    +==========+======================================================+
+    | Standard | Subject                                              |
+    +==========+======================================================+
+    | FMSG-001 | TCP and TLS 1.3 transport binding                    |
+    +----------+------------------------------------------------------+
+    | FMSG-002 | Address lookup and quota service used by a Host      |
+    +----------+------------------------------------------------------+
+    | FMSG-003 | HTTP and WebSocket API between a Client and its Host |
+    +----------+------------------------------------------------------+
+    | FMSG-004 | Binding of the Agent2Agent (A2A) protocol to fmsg    |
+    +----------+------------------------------------------------------+
+    | FMSG-005 | Reactions to a message                               |
+    +----------+------------------------------------------------------+
+    | FMSG-006 | Short-lived indicators, such as composing a reply    |
+    +----------+------------------------------------------------------+
+    | FMSG-007 | Binding of the Model Context Protocol (MCP), giving  |
+    |          | an AI agent an fmsg address                          |
+    +----------+------------------------------------------------------+
+    | FMSG-008 | Edits to a sent message                              |
+    +----------+------------------------------------------------------+
+
+                     Table 1: fmsg companion standards
+
+   Reactions and edits illustrate the layering.  Each is an ordinary
+   terminal message that references the message it concerns, so neither
+   changes the host-to-host protocol, the original message stays
+   immutable and verifiable by its digest, and a Host needs no knowledge
+   of either to carry them.
+
+   Indicators are the exception: they are optional, unacknowledged and
+   never stored, and are sent as UDP datagrams beside the message
+   exchange protocol rather than within it.
+
+6.  Measurements
+
+   The first motivation given in Section 3 is efficiency.  To test it,
+   the bytes exchanged between hosts were captured for the same
+   scenarios over fmsg and over email.  The harness, results and method
+   are public [FMSG-BENCH], and a discussion is available
+   [OVER-THE-WIRE].
+
+   The fmsg hosts were three deployments of [FMSGD] under three domains,
+   located in Perth (Australia), Iowa and New York (USA).  The email
+   hosts were a self-hosted Postfix-based server in Perth exchanging
+   mail directly, without a relay, with Gmail and Outlook.  Traffic
+   crossed the public Internet and was captured in Perth.  Figures are
+   total frame bytes in both directions, including TCP and TLS overhead
+   and, for fmsg, the challenge where one was made.  Message bodies were
+   120 bytes.
+
+        +===============================+===========+============+
+        | Scenario                      | fmsg (kB) | Email (kB) |
+        +===============================+===========+============+
+        | One message, one recipient    |       9.6 |       25.0 |
+        +-------------------------------+-----------+------------+
+        | One message, two recipients   |      19.2 |       35.1 |
+        | on different domains          |           |            |
+        +-------------------------------+-----------+------------+
+        | 10-message conversation, 3    |      79.1 |      259.8 |
+        | participants on 3 domains     |           |            |
+        +-------------------------------+-----------+------------+
+        | 20-message conversation, 2    |     103.9 |      425.2 |
+        | participants                  |           |            |
+        +-------------------------------+-----------+------------+
+        | 100-message conversation, 2   |     501.2 |     4313.7 |
+        | participants                  |           |            |
+        +-------------------------------+-----------+------------+
+        | One message with a 1 MiB      |    1119.9 |     1523.8 |
+        | attachment                    |           |            |
+        +-------------------------------+-----------+------------+
+        | Adding a recipient to a       |       9.4 |       15.2 |
+        | 120-byte message already sent |           |            |
+        +-------------------------------+-----------+------------+
+
+                  Table 2: Bytes exchanged between hosts
+
+   Most of the difference comes from Hosts holding state rather than
+   from compact encoding.  An fmsg reply carries a digest of its parent,
+   which the Receiving Host already holds, so the cost of each reply
+   stays roughly constant as the conversation grows.  For the same
+   reason, adding a Recipient on a domain that already holds the message
+   transfers only a header, whatever the size of the message; the email
+   equivalent, forwarding, sends the content again.
+
+   These results should be read with the following in mind:
+
+   *  They were produced by the author of the protocol, with one run per
+      scenario.  Independent reproduction would be welcome.
+
+   *  Email replies included the full quoted history, as common mail
+      clients do.  SMTP does not require this, and conversations without
+      quoting would grow far more slowly.
+
+   *  Email attachments were base64 encoded, which accounts for most of
+      the difference in the attachment scenario.
+
+   *  Only bytes are compared.  Elapsed times were recorded but vary
+      with network conditions and provider processing. fmsg was faster
+      in most scenarios, but slower in those spanning three domains.
+
+7.  Scope of this Document and Request for Feedback
+
+   This document deliberately describes only the motivation, design
+   goals and core architecture of fmsg.  It does not define message
+   encodings, the on-the-wire protocol procedures, or transport
+   bindings.  Those details exist today in a published specification
+   [FMSG-SPEC], companion standards [FMSG-STDS] and reference
+   implementation [FMSGD], and are intended to be specified separately
+   as the work matures.
+
+   The anticipated document structure separates the work into:
+
+   *  this architectural overview;
+
+   *  a message format document defining the binary message structure;
+
+   *  a host-to-host protocol document defining the exchange procedures,
+      including the challenge-response mechanism and message acceptance;
+      and
+
+   *  one or more transport binding documents, the first being the TCP
+      and TLS binding that exists today as FMSG-001.
+
+   The author is seeking feedback from the IETF community on the
+   following questions, rather than a detailed review of the underlying
+   specification at this stage:
+
+   1.  Is the IETF an appropriate venue for this work, and is the
+       Applications and Real-Time (ART) area, by way of the DISPATCH
+       working group, the right place to start?
+
+   2.  Is there interest in standardising such a domain-level messaging
+       protocol distinct from Internet email?
+
+   3.  How much do existing or in-progress works affect new protocol
+       work like this, when would the IETF prefer alignment and
+       reconcilement rather than a new protocol?
+
+   4.  This document covers an application-level protocol; in addition,
+       Media Types and DNS are used.  Should each area be engaged
+       separately?
+
+8.  Security Considerations
+
+   The fmsg architecture is designed around validation before
+   acceptance.  A Receiving Host validates a Message before accepting it
+   into a Thread.  This model ensures that sender verification, message
+   integrity and recipient policy are evaluated before a Message becomes
+   part of the recipient's conversation history.
+
+   The optional separate connection a Receiving Host can open to the
+   Sending Host, the challenge, poses a threat of a denial-of-service-
+   style attack where many, possibly spoofed, addresses trigger
+   Receiving Hosts to open many connections to an unsuspecting host.
+   The protocol prevents such an attack by requiring Receiving Hosts to
+   verify that the origin IP address of an incoming Message exists among
+   the authorised IP addresses of the purported sender's domain.
+
+   The protocol standardises the information available to make message
+   acceptance decisions while intentionally leaving operational policy
+   to Receiving Hosts.  Implementations may apply additional measures,
+   including spam filtering, rate limiting and abuse detection, when
+   determining whether to accept a Message.
+
+   Operational security considerations, transport security, denial-of-
+   service mitigations and other implementation guidance are outside the
+   scope of this document.  TLS 1.3 is required by the existing TCP
+   binding, FMSG-001 [FMSG-STDS]; it protects messages between Hosts and
+   is not end-to-end encryption, so Hosts can read the messages they
+   exchange.  The remaining considerations are expected to be defined by
+   the corresponding protocol specifications.
+
+9.  Implementation Status
+
+   This document describes an architecture that has been implemented and
+   is in use across multiple domains over the Internet.
+
+   A complete protocol specification, including message definitions and
+   protocol procedures, has been developed [FMSG-SPEC].  A canonical
+   implementation following updates to the specification exists [FMSGD].
+   This implementation has been used to iterate development hand-in-hand
+   with evolution of the specification, and was used for the
+   measurements in Section 6.  The author knows of no second,
+   independent Host implementation; one would be a valuable test of the
+   specification.  Independent client software exists, for example a
+   terminal client [FMSG-TERMINAL].
+
+10.  IANA Considerations
+
+   This document has no IANA actions.
+
+   For information, IANA has assigned TCP port 4930 to the service name
+   "fmsg" [IANA-PORTS].  The assignment was made in October 2026 and is
+   for TCP only.  A future transport binding document would need to
+   consider registration of the ALPN protocol identifier used by FMSG-
+   001, and a UDP port assignment if indicators (FMSG-006) are included.
+
+11.  Informative References
+
+   [FMSG-BENCH]
+              Mennell, M., "fmsg-bench: bytes over the wire for fmsg,
+              email and WhatsApp", August 2026,
+              <https://github.com/markmnl/fmsg-bench>.
+
+   [FMSG-SPEC]
+              Mennell, M., "fmsg Protocol Specification", Version
+              0.6.0 , September 2026, <https://fmsg.org/SPECIFICATION/>.
+
+   [FMSG-STDS]
+              Mennell, M., "fmsg Standards", n.d.,
+              <https://fmsg.org/STANDARDS/>.
+
+   [FMSG-TERMINAL]
+              CryptoDragonLady, "fmsg terminal", November 2026,
+              <https://github.com/CryptoDragonLady/fmsg-terminal>.
+
+   [FMSGD]    Mennell, M., "fmsgd Reference Host Implementation", n.d.,
+              <https://github.com/markmnl/fmsgd>.
+
+   [IANA-PORTS]
+              IANA, "Service Name and Transport Protocol Port Number
+              Registry", n.d., <https://www.iana.org/assignments/
+              service-names-port-numbers>.
+
+   [OVER-THE-WIRE]
+              Mennell, M., "Over the wire: Email vs. WhatsApp vs. fmsg",
+              November 2026, <https://fmsg.org/over-the-wire/>.
+
+Changes since -01
+
+   This section is to be removed before publishing as an RFC.
+
+   *  Noted the IANA assignment of TCP port 4930.
+
+   *  Added measurements comparing fmsg with email between hosts on
+      different continents and domains.
+
+   *  Added an overview of the companion standards FMSG-001 to FMSG-008.
+
+   *  Described terminal messages, added in version 0.6.0 of the
+      specification.
+
+   *  Updated implementation status and stated that transport security
+      is not end-to-end encryption.
+
+Acknowledgments
+
+   The author thanks any review, feedback and implementation in advance.
+
+Author's Address
+
+   Mark Mennell
+   FMSG AI PTY LTD
+   Email: mark@fmsg.ai
