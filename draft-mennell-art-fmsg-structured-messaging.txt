@@ -3,9 +3,9 @@
 
 
 Network Working Group                                         M. Mennell
-Internet-Draft                                               Independent
-Intended status: Informational                               6 July 2026
-Expires: 7 January 2027
+Internet-Draft                                           FMSG AI PTY LTD
+Intended status: Informational                          21 December 2026
+Expires: 24 June 2027
 
 
     fmsg: Structured Host-to-Host Messaging with Verifiable Threads
@@ -56,7 +56,7 @@ Status of This Memo
    time.  It is inappropriate to use Internet-Drafts as reference
    material or to cite them other than as "work in progress."
 
-   This Internet-Draft will expire on 7 January 2027.
+   This Internet-Draft will expire on 24 June 2027.
 
 Copyright Notice
 
@@ -86,11 +86,14 @@ Table of Contents
        4.5.1.  Exchange Model
        4.5.2.  Message Acceptance
        4.5.3.  The Challenge
-   5.  Scope of this Document and Request for Feedback
-   6.  Security Considerations
-   7.  Implementation Status
-   8.  IANA Considerations
-   9.  Informative References
+   5.  Companion Standards
+   6.  Measurements
+   7.  Scope of this Document and Request for Feedback
+   8.  Security Considerations
+   9.  Implementation Status
+   10. IANA Considerations
+   11. Informative References
+   Changes since -01
    Acknowledgments
    Author's Address
 
@@ -107,6 +110,12 @@ Table of Contents
    To receive a message, an fmsg address belonging to a domain has to
    send it to you.  Group conversations emerge as participants reply to
    messages and add additional recipients over time.
+
+   Since the previous revision fmsg has been assigned a TCP port by
+   IANA, has been measured against email between hosts on different
+   continents, and has gained further companion standards.  These are
+   described in Section 5, Section 6 and Section 10.  The motivation and
+   architecture are unchanged.
 
    Scope and request for feedback is made with suggestion on future
    document structure splitting the message definitions, protocol and
@@ -222,11 +231,11 @@ Table of Contents
    parent reference starts a thread.
 
    Messages are immutable.  Once created, the contents of a message
-   never change.  Corrections, replies, forwarding a message to
-   additional Recipients and other conversation activity are represented
-   by creating new messages rather than modifying existing ones.  This
-   immutability provides a stable foundation for verification, message
-   integrity and conversation history.
+   never change.  Corrections, reactions, replies, forwarding a message
+   to additional Recipients and other conversation activity are
+   represented by creating new messages rather than modifying existing
+   ones.  This immutability provides a stable foundation for
+   verification, message integrity and conversation history.
 
    Each message has exactly one Sender and one or more Recipients.
    Messages may contain arbitrary content represented by a Media Type
@@ -255,6 +264,11 @@ Table of Contents
    messages.  Replies reference an earlier message, allowing only newly
    created message content to be transmitted while preserving the
    context and ordering of the conversation.
+
+   A message can be marked terminal by its Sender, in which case no
+   later message may reference it.  Hosts enforce this, so small
+   messages about another message, such as a reaction, can be exchanged
+   without becoming a point from which the Thread continues.
 
    The Thread model also provides a consistent basis for conversation
    policy.  Because the Participants of a message are explicitly
@@ -350,14 +364,123 @@ Table of Contents
    efficiency.  The detailed mechanism is defined by the protocol
    specification rather than this document.
 
-5.  Scope of this Document and Request for Feedback
+5.  Companion Standards
+
+   The core protocol is deliberately small.  Agreements needed to
+   interoperate in practice, and features built on top of messages, are
+   published separately as a numbered series [FMSG-STDS].  None of them
+   is required reading for this document.  At the time of writing they
+   are:
+
+    +==========+======================================================+
+    | Standard | Subject                                              |
+    +==========+======================================================+
+    | FMSG-001 | TCP and TLS 1.3 transport binding                    |
+    +----------+------------------------------------------------------+
+    | FMSG-002 | Address lookup and quota service used by a Host      |
+    +----------+------------------------------------------------------+
+    | FMSG-003 | HTTP and WebSocket API between a Client and its Host |
+    +----------+------------------------------------------------------+
+    | FMSG-004 | Binding of the Agent2Agent (A2A) protocol to fmsg    |
+    +----------+------------------------------------------------------+
+    | FMSG-005 | Reactions to a message                               |
+    +----------+------------------------------------------------------+
+    | FMSG-006 | Short-lived indicators, such as composing a reply    |
+    +----------+------------------------------------------------------+
+    | FMSG-007 | Binding of the Model Context Protocol (MCP), giving  |
+    |          | an AI agent an fmsg address                          |
+    +----------+------------------------------------------------------+
+    | FMSG-008 | Edits to a sent message                              |
+    +----------+------------------------------------------------------+
+
+                     Table 1: fmsg companion standards
+
+   Reactions and edits illustrate the layering.  Each is an ordinary
+   terminal message that references the message it concerns, so neither
+   changes the host-to-host protocol, the original message stays
+   immutable and verifiable by its digest, and a Host needs no knowledge
+   of either to carry them.
+
+   Indicators are the exception: they are optional, unacknowledged and
+   never stored, and are sent as UDP datagrams beside the message
+   exchange protocol rather than within it.
+
+6.  Measurements
+
+   The first motivation given in Section 3 is efficiency.  To test it,
+   the bytes exchanged between hosts were captured for the same
+   scenarios over fmsg and over email.  The harness, results and method
+   are public [FMSG-BENCH], and a discussion is available
+   [OVER-THE-WIRE].
+
+   The fmsg hosts were three deployments of [FMSGD] under three domains,
+   located in Perth (Australia), Iowa and New York (USA).  The email
+   hosts were a self-hosted Postfix-based server in Perth exchanging
+   mail directly, without a relay, with Gmail and Outlook.  Traffic
+   crossed the public Internet and was captured in Perth.  Figures are
+   total frame bytes in both directions, including TCP and TLS overhead
+   and, for fmsg, the challenge where one was made.  Message bodies were
+   120 bytes.
+
+        +===============================+===========+============+
+        | Scenario                      | fmsg (kB) | Email (kB) |
+        +===============================+===========+============+
+        | One message, one recipient    |       9.6 |       25.0 |
+        +-------------------------------+-----------+------------+
+        | One message, two recipients   |      19.2 |       35.1 |
+        | on different domains          |           |            |
+        +-------------------------------+-----------+------------+
+        | 10-message conversation, 3    |      79.1 |      259.8 |
+        | participants on 3 domains     |           |            |
+        +-------------------------------+-----------+------------+
+        | 20-message conversation, 2    |     103.9 |      425.2 |
+        | participants                  |           |            |
+        +-------------------------------+-----------+------------+
+        | 100-message conversation, 2   |     501.2 |     4313.7 |
+        | participants                  |           |            |
+        +-------------------------------+-----------+------------+
+        | One message with a 1 MiB      |    1119.9 |     1523.8 |
+        | attachment                    |           |            |
+        +-------------------------------+-----------+------------+
+        | Adding a recipient to a       |       9.4 |       15.2 |
+        | 120-byte message already sent |           |            |
+        +-------------------------------+-----------+------------+
+
+                  Table 2: Bytes exchanged between hosts
+
+   Most of the difference comes from Hosts holding state rather than
+   from compact encoding.  An fmsg reply carries a digest of its parent,
+   which the Receiving Host already holds, so the cost of each reply
+   stays roughly constant as the conversation grows.  For the same
+   reason, adding a Recipient on a domain that already holds the message
+   transfers only a header, whatever the size of the message; the email
+   equivalent, forwarding, sends the content again.
+
+   These results should be read with the following in mind:
+
+   *  They were produced by the author of the protocol, with one run per
+      scenario.  Independent reproduction would be welcome.
+
+   *  Email replies included the full quoted history, as common mail
+      clients do.  SMTP does not require this, and conversations without
+      quoting would grow far more slowly.
+
+   *  Email attachments were base64 encoded, which accounts for most of
+      the difference in the attachment scenario.
+
+   *  Only bytes are compared.  Elapsed times were recorded but vary
+      with network conditions and provider processing. fmsg was faster
+      in most scenarios, but slower in those spanning three domains.
+
+7.  Scope of this Document and Request for Feedback
 
    This document deliberately describes only the motivation, design
    goals and core architecture of fmsg.  It does not define message
    encodings, the on-the-wire protocol procedures, or transport
-   bindings.  Those details exist today in an experimental specification
-   [FMSG-SPEC] and reference implementation [FMSGD], and are intended to
-   be specified separately as the work matures.
+   bindings.  Those details exist today in a published specification
+   [FMSG-SPEC], companion standards [FMSG-STDS] and reference
+   implementation [FMSGD], and are intended to be specified separately
+   as the work matures.
 
    The anticipated document structure separates the work into:
 
@@ -369,8 +492,8 @@ Table of Contents
       including the challenge-response mechanism and message acceptance;
       and
 
-   *  one or more transport binding documents (for example, a TCP and
-      TLS binding).
+   *  one or more transport binding documents, the first being the TCP
+      and TLS binding that exists today as FMSG-001.
 
    The author is seeking feedback from the IETF community on the
    following questions, rather than a detailed review of the underlying
@@ -391,7 +514,7 @@ Table of Contents
        Media Types and DNS are used.  Should each area be engaged
        separately?
 
-6.  Security Considerations
+8.  Security Considerations
 
    The fmsg architecture is designed around validation before
    acceptance.  A Receiving Host validates a Message before accepting it
@@ -415,32 +538,84 @@ Table of Contents
 
    Operational security considerations, transport security, denial-of-
    service mitigations and other implementation guidance are outside the
-   scope of this document and are expected to be defined by the
-   corresponding protocol specifications.
+   scope of this document.  TLS 1.3 is required by the existing TCP
+   binding, FMSG-001 [FMSG-STDS]; it protects messages between Hosts and
+   is not end-to-end encryption, so Hosts can read the messages they
+   exchange.  The remaining considerations are expected to be defined by
+   the corresponding protocol specifications.
 
-7.  Implementation Status
+9.  Implementation Status
 
    This document describes an architecture that has been implemented and
-   evaluated through experimental software.
+   is in use across multiple domains over the Internet.
 
    A complete protocol specification, including message definitions and
    protocol procedures, has been developed [FMSG-SPEC].  A canonical
    implementation following updates to the specification exists [FMSGD].
    This implementation has been used to iterate development hand-in-hand
-   with evolution of the specification.
+   with evolution of the specification, and was used for the
+   measurements in Section 6.  The author knows of no second,
+   independent Host implementation; one would be a valuable test of the
+   specification.  Independent client software exists, for example a
+   terminal client [FMSG-TERMINAL].
 
-8.  IANA Considerations
+10.  IANA Considerations
 
    This document has no IANA actions.
 
-9.  Informative References
+   For information, IANA has assigned TCP port 4930 to the service name
+   "fmsg" [IANA-PORTS].  The assignment was made in October 2026 and is
+   for TCP only.  A future transport binding document would need to
+   consider registration of the ALPN protocol identifier used by FMSG-
+   001, and a UDP port assignment if indicators (FMSG-006) are included.
+
+11.  Informative References
+
+   [FMSG-BENCH]
+              Mennell, M., "fmsg-bench: bytes over the wire for fmsg,
+              email and WhatsApp", August 2026,
+              <https://github.com/markmnl/fmsg-bench>.
 
    [FMSG-SPEC]
-              Mennell, M., "fmsg Protocol Specification", n.d.,
-              <https://github.com/markmnl/fmsg>.
+              Mennell, M., "fmsg Protocol Specification", Version
+              0.6.0 , September 2026, <https://fmsg.org/SPECIFICATION/>.
+
+   [FMSG-STDS]
+              Mennell, M., "fmsg Standards", n.d.,
+              <https://fmsg.org/STANDARDS/>.
+
+   [FMSG-TERMINAL]
+              CryptoDragonLady, "fmsg terminal", November 2026,
+              <https://github.com/CryptoDragonLady/fmsg-terminal>.
 
    [FMSGD]    Mennell, M., "fmsgd Reference Host Implementation", n.d.,
               <https://github.com/markmnl/fmsgd>.
+
+   [IANA-PORTS]
+              IANA, "Service Name and Transport Protocol Port Number
+              Registry", n.d., <https://www.iana.org/assignments/
+              service-names-port-numbers>.
+
+   [OVER-THE-WIRE]
+              Mennell, M., "Over the wire: Email vs. WhatsApp vs. fmsg",
+              November 2026, <https://fmsg.org/over-the-wire/>.
+
+Changes since -01
+
+   This section is to be removed before publishing as an RFC.
+
+   *  Noted the IANA assignment of TCP port 4930.
+
+   *  Added measurements comparing fmsg with email between hosts on
+      different continents and domains.
+
+   *  Added an overview of the companion standards FMSG-001 to FMSG-008.
+
+   *  Described terminal messages, added in version 0.6.0 of the
+      specification.
+
+   *  Updated implementation status and stated that transport security
+      is not end-to-end encryption.
 
 Acknowledgments
 
@@ -449,5 +624,5 @@ Acknowledgments
 Author's Address
 
    Mark Mennell
-   Independent
-   Email: markmnl@fmsg.io
+   FMSG AI PTY LTD
+   Email: mark@fmsg.ai
