@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-20T00:37:56.746634+00:00",
+  "timestamp": "2026-12-22T00:46:07.072509+00:00",
   "repo": "markmnl/fmsg-internet-draft",
   "labels": [
     {
@@ -300,6 +300,34 @@
           ]
         }
       ]
+    },
+    {
+      "number": 8,
+      "id": "PR_kwDOTBP1ms8AAAABY2oyqQ",
+      "title": "Revision -02: IANA port, measurements, companion standards",
+      "url": "https://github.com/markmnl/fmsg-internet-draft/pull/8",
+      "state": "MERGED",
+      "author": "markmnl",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "Updates the draft ahead of -01 expiring on 7 January 2027. The motivation and architecture are unchanged.\n\n- **IANA:** notes the assignment of TCP port 4930 to `fmsg`. The document still has no IANA actions.\n- **Measurements (new section):** bytes on the wire for fmsg and email between hosts on different continents and domains, with caveats. Figures are from [fmsg-bench](https://github.com/markmnl/fmsg-bench).\n- **Companion Standards (new section):** overview of FMSG-001 to FMSG-008.\n- Describes terminal messages (specification v0.6.0), updates implementation status, and states that transport security is not end-to-end encryption.\n- Adds a \"Changes since -01\" section, marked for removal before RFC publication.\n\nPoints to check in review:\n\n- The measurement caveats, including one run per scenario and slower elapsed times for fmsg across three domains.\n- The statement that no second, independent host implementation is known.\n- The note that a UDP port assignment would be needed if indicators (FMSG-006) are included.\n\nBuilt locally with kramdown-rfc and xml2rfc; the only warning is the existing long title in the page header.\n\nMerging does not submit the draft. Submission happens when the tag `draft-mennell-art-fmsg-structured-messaging-02` is pushed.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\n",
+      "createdAt": "2026-12-21T23:06:40Z",
+      "updatedAt": "2026-12-21T23:37:33Z",
+      "baseRepository": "markmnl/fmsg-internet-draft",
+      "baseRefName": "main",
+      "baseRefOid": "80c6b7bb307de08698edeaaebaf745201af53c50",
+      "headRepository": "markmnl/fmsg-internet-draft",
+      "headRefName": "revision-02",
+      "headRefOid": "45dc1adc6130f9898fe20f4c6992e28783451436",
+      "closedAt": "2026-12-21T23:37:31Z",
+      "mergedAt": "2026-12-21T23:37:31Z",
+      "mergedBy": "markmnl",
+      "mergeCommit": {
+        "oid": "829e6e97cc924a202f7806c45cc15d1a4529e298"
+      },
+      "comments": [],
+      "reviews": []
     }
   ]
 }
